@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "e-Rapor MTs Terpadu Offline",
+  "short_name": "e-Rapor MTs",
+  "description": "Aplikasi rapor offline STS & SAS untuk Madrasah Tsanawiyah (MTs) kelas 7–9 sesuai Kurikulum Madrasah KMA 1503 Tahun 2025.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0D6E4E",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

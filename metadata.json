@@ -1,0 +1,6 @@
+{
+  "name": "e-Rapor MTs Terpadu Offline",
+  "description": "Aplikasi rapor offline untuk Madrasah Tsanawiyah (MTs) kelas 7–9 sesuai Kurikulum Madrasah KMA 1503 Tahun 2025 (Pembelajaran Mendalam, Kurikulum Berbasis Cinta / Panca Cinta, Kokurikuler 8 Dimensi, Mulok Prakarya, Bahasa Jawa, Aswaja Ke-NU-an, dan Tahfidz), dilengkapi cetak rapor PDF A4 dan sinkronisasi data lokal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
