@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ImagePlus, Pencil, Plus, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
 import type {
+  ClassFase,
   ClassRoom,
   GradeLevel,
   MadrasahProfile,
@@ -35,6 +36,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
   const [form, setForm] = useState<MadrasahProfile>(profile);
   const [newClassName, setNewClassName] = useState('');
   const [newClassLevel, setNewClassLevel] = useState<GradeLevel>(7);
+  const [newClassFase, setNewClassFase] = useState<ClassFase>('D');
   const [newClassWali, setNewClassWali] = useState('');
   const [newClassNip, setNewClassNip] = useState('');
   const [classError, setClassError] = useState<string | null>(null);
@@ -42,6 +44,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
   const [editClassDraft, setEditClassDraft] = useState<{
     name: string;
     level: GradeLevel;
+    fase: ClassFase;
     waliKelas: string;
     nipWaliKelas: string;
   } | null>(null);
@@ -105,6 +108,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
     setEditClassDraft({
       name: cls.name,
       level: cls.level,
+      fase: cls.fase || 'D',
       waliKelas: cls.waliKelas,
       nipWaliKelas: cls.nipWaliKelas,
     });
@@ -128,6 +132,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
       ...cls,
       name: normalizedName,
       level: editClassDraft.level,
+      fase: editClassDraft.fase,
       waliKelas: editClassDraft.waliKelas.trim() || 'Wali Kelas',
       nipWaliKelas: editClassDraft.nipWaliKelas.trim() || '-',
     });
@@ -169,11 +174,12 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
     onAddClass({
       name: normalizedName,
       level: newClassLevel,
-      fase: 'D',
+      fase: newClassFase,
       waliKelas: newClassWali.trim() || 'Wali Kelas',
       nipWaliKelas: newClassNip.trim() || '-',
     });
     setNewClassName('');
+    setNewClassFase('D');
     setNewClassWali('');
     setNewClassNip('');
   };
@@ -346,7 +352,16 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
                   {form.namaMadrasah.toUpperCase()}
                 </p>
                 <p className="text-[10px] text-slate-600 truncate">
-                  NSM: {form.nsm} · NPSN: {form.npsn} · {form.kabupatenKota}
+                  {[
+                    form.nsm.trim() ? `NSM: ${form.nsm.trim()}` : '',
+                    form.npsn.trim() ? `NPSN: ${form.npsn.trim()}` : '',
+                    [form.alamat, form.kabupatenKota, form.provinsi]
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                      .join(', '),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               </div>
               <div className="flex h-14 w-14 shrink-0 items-center justify-center">
@@ -450,7 +465,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
             />
           </div>
 
-          <div className="sm:col-span-2">
+          <div>
             <label htmlFor="prof-alamat" className="block text-xs font-medium text-slate-700">
               Alamat Lengkap
             </label>
@@ -472,6 +487,20 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
               type="text"
               value={form.kabupatenKota}
               onChange={(e) => setForm({ ...form, kabupatenKota: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="prof-provinsi" className="block text-xs font-medium text-slate-700">
+              Provinsi
+            </label>
+            <input
+              id="prof-provinsi"
+              type="text"
+              value={form.provinsi}
+              onChange={(e) => setForm({ ...form, provinsi: e.target.value })}
+              placeholder="Contoh: Jawa Timur (kosongkan jika tidak ditampilkan)"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
             />
           </div>
@@ -544,19 +573,6 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
           </div>
 
           <div>
-            <label htmlFor="prof-tgl" className="block text-xs font-medium text-slate-700">
-              Tanggal Tanda Tangan Rapor
-            </label>
-            <input
-              id="prof-tgl"
-              type="date"
-              value={form.tanggalRapor}
-              onChange={(e) => setForm({ ...form, tanggalRapor: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
-            />
-          </div>
-
-          <div>
             <label htmlFor="prof-jenis-rapor" className="block text-xs font-medium text-slate-700">
               Mode Rapor Aktif (STS / SAS)
             </label>
@@ -571,7 +587,34 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
             </select>
           </div>
 
-          <div className="sm:col-span-2">
+          <div>
+            <label htmlFor="prof-tempat-rapor" className="block text-xs font-medium text-slate-700">
+              Tempat Penetapan Rapor
+            </label>
+            <input
+              id="prof-tempat-rapor"
+              type="text"
+              value={form.tempatRapor}
+              onChange={(e) => setForm({ ...form, tempatRapor: e.target.value })}
+              placeholder="Contoh: Tuban (dicetak sebelum tanggal rapor)"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="prof-tgl" className="block text-xs font-medium text-slate-700">
+              Tanggal Tanda Tangan Rapor
+            </label>
+            <input
+              id="prof-tgl"
+              type="date"
+              value={form.tanggalRapor}
+              onChange={(e) => setForm({ ...form, tanggalRapor: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
+            />
+          </div>
+
+          <div>
             <label htmlFor="prof-hitung-sts" className="block text-xs font-medium text-slate-700">
               Rumus Perhitungan Nilai Rapor STS
             </label>
@@ -584,10 +627,10 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-700 focus:outline-none"
             >
               <option value="sts_dan_sumatif">
-                Gabungan Rata-rata Sumatif Lingkup Materi + Nilai STS (Mengikuti Bobot Kurikulum)
+                Gabungan Sumatif + Nilai STS (Sesuai Bobot)
               </option>
               <option value="sts_murni">
-                Nilai STS Murni (Mengambil Langsung Nilai Ujian Tengah Semester)
+                Nilai STS Murni (Langsung Nilai Ujian STS)
               </option>
             </select>
           </div>
@@ -631,7 +674,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
                 {isEditing ? (
                   <div className="space-y-3">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                      <div className="sm:col-span-3">
+                      <div className="sm:col-span-2">
                         <label className="block text-[11px] font-medium text-slate-600">
                           Nama Rombel
                           <input
@@ -665,7 +708,30 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
                           </select>
                         </label>
                       </div>
-                      <div className="sm:col-span-4">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-medium text-slate-600">
+                          Fase
+                          <select
+                            aria-label="Edit Fase Rombel"
+                            value={editClassDraft.fase}
+                            onChange={(e) =>
+                              setEditClassDraft({
+                                ...editClassDraft,
+                                fase: e.target.value as ClassFase,
+                              })
+                            }
+                            className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"
+                          >
+                            <option value="D">Fase D (MTs)</option>
+                            <option value="A">Fase A</option>
+                            <option value="B">Fase B</option>
+                            <option value="C">Fase C</option>
+                            <option value="E">Fase E</option>
+                            <option value="F">Fase F</option>
+                          </select>
+                        </label>
+                      </div>
+                      <div className="sm:col-span-3">
                         <label className="block text-[11px] font-medium text-slate-600">
                           Nama Wali Kelas
                           <input
@@ -833,7 +899,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
 
         <form
           onSubmit={handleAddClassSubmit}
-          className="grid grid-cols-1 gap-3 border-t border-slate-200 pt-4 sm:grid-cols-5 sm:items-end"
+          className="grid grid-cols-1 gap-3 border-t border-slate-200 pt-4 sm:grid-cols-6 sm:items-end"
         >
           <div>
             <label htmlFor="new-cls-name" className="block text-xs font-medium text-slate-600">
@@ -864,6 +930,24 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
             </select>
           </div>
           <div>
+            <label htmlFor="new-cls-fase" className="block text-xs font-medium text-slate-600">
+              Fase
+            </label>
+            <select
+              id="new-cls-fase"
+              value={newClassFase}
+              onChange={(e) => setNewClassFase(e.target.value as ClassFase)}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:border-emerald-700 focus:outline-none"
+            >
+              <option value="D">Fase D (MTs)</option>
+              <option value="A">Fase A</option>
+              <option value="B">Fase B</option>
+              <option value="C">Fase C</option>
+              <option value="E">Fase E</option>
+              <option value="F">Fase F</option>
+            </select>
+          </div>
+          <div>
             <label htmlFor="new-cls-wali" className="block text-xs font-medium text-slate-600">
               Wali Kelas
             </label>
@@ -891,7 +975,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
           </div>
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 whitespace-nowrap cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Tambah Rombel

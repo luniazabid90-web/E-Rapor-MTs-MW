@@ -729,6 +729,7 @@ export default function App() {
               selectedClassId={selectedClassId}
               onSelectClassId={setSelectedClassId}
               onChangeReportMode={handleChangeReportMode}
+              onBatchImportGrades={handleBatchImportGrades}
               onOpenReport={handleQuickOpenReport}
             />
           )}

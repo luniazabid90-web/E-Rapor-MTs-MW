@@ -101,20 +101,39 @@ function appendStudentRaporPages(
   });
   y += 4.5;
 
+  const fullAddress = [profile.alamat, profile.kabupatenKota, profile.provinsi]
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join(', ');
+  const identityLine = [
+    profile.nsm.trim() ? `NSM: ${profile.nsm.trim()}` : '',
+    profile.npsn.trim() ? `NPSN: ${profile.npsn.trim()}` : '',
+    fullAddress,
+  ]
+    .filter(Boolean)
+    .join('  |  ');
+
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.2);
   doc.setTextColor(51, 65, 85);
-  doc.text(
-    `NSM: ${profile.nsm}  |  NPSN: ${profile.npsn}  |  ${profile.alamat}, ${profile.kabupatenKota}, ${profile.provinsi}`,
-    pageWidth / 2,
-    y,
-    { align: 'center', maxWidth: textMaxWidth }
-  );
-  y += 4;
-  doc.text(`Telp. ${profile.telepon}  |  Email: ${profile.email}`, pageWidth / 2, y, {
-    align: 'center',
-    maxWidth: textMaxWidth,
-  });
+  doc.text(identityLine, pageWidth / 2, y, { align: 'center', maxWidth: textMaxWidth });
+
+  const contactLine = [
+    profile.telepon.trim() && profile.telepon.trim() !== '-'
+      ? `Telp. ${profile.telepon.trim()}`
+      : '',
+    profile.email.trim() && profile.email.trim() !== '-' ? `Email: ${profile.email.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join('  |  ');
+
+  if (contactLine) {
+    y += 4;
+    doc.text(contactLine, pageWidth / 2, y, {
+      align: 'center',
+      maxWidth: textMaxWidth,
+    });
+  }
   y = Math.max(y + 3.5, headerTopY + logoBoxSize + 2);
 
   doc.setDrawColor(13, 110, 78);
@@ -558,7 +577,12 @@ function appendStudentRaporPages(
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
 
-  const dateLine = `${profile.tempatRapor}, ${formatIndonesianDate(profile.tanggalRapor)}`;
+  const dateLine = [
+    profile.tempatRapor.trim() || profile.kabupatenKota.trim(),
+    formatIndonesianDate(profile.tanggalRapor),
+  ]
+    .filter(Boolean)
+    .join(', ');
   doc.text('Mengetahui,', marginX + 10, y);
   doc.text('Orang Tua / Wali,', marginX + 10, y + 4.5);
 

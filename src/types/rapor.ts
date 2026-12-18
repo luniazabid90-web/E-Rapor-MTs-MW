@@ -1,5 +1,7 @@
 export type GradeLevel = 7 | 8 | 9;
 
+export type ClassFase = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+
 export type Semester = 'Ganjil' | 'Genap';
 
 export type ReportMode = 'STS' | 'SAS';
@@ -77,7 +79,7 @@ export interface ClassRoom {
   id: string;
   name: string;
   level: GradeLevel;
-  fase: 'D';
+  fase: ClassFase;
   waliKelas: string;
   nipWaliKelas: string;
 }

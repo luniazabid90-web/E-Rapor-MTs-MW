@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
+import { FileSpreadsheet, RotateCcw, Table2, Upload } from 'lucide-react';
 import type {
   ClassRoom,
   GradeRecord,
@@ -21,8 +21,12 @@ import {
   isScorePassed,
   makeGradeKey,
   makeStudentSemesterKey,
-  parseSubjectGradesCsv,
 } from '../utils/raporLogic';
+import {
+  downloadLegerTemplateXlsx,
+  downloadSubjectGradeTemplateXlsx,
+  parseGradeImportBuffer,
+} from '../utils/gradeExcel';
 
 interface GradesViewProps {
   profile: MadrasahProfile;
@@ -57,7 +61,8 @@ export const GradesView: React.FC<GradesViewProps> = ({
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(subjects[0]?.id || '');
   const [expandedDescStudentId, setExpandedDescStudentId] = useState<string | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
-  const csvInputRef = useRef<HTMLInputElement>(null);
+  const [downloadingTemplate, setDownloadingTemplate] = useState<'subject' | 'leger' | null>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
 
   const reportMode: ReportMode = profile.jenisRapor || 'STS';
   const isStsMode = reportMode === 'STS';
@@ -143,58 +148,78 @@ export const GradesView: React.FC<GradesViewProps> = ({
     });
   };
 
-  const handleDownloadCsvTemplate = () => {
+  const handleDownloadSubjectTemplate = async () => {
     if (!activeSubject || !activeClass) return;
-    const header = 'NIS,Nama,Sumatif1,Sumatif2,Sumatif3,STS,SAS,DeskripsiManual';
-    const rows = classStudents.map((st) => {
-      const key = makeGradeKey(profile.tahunPelajaran, profile.semester, st.id, activeSubject.id);
-      const rec = grades[key];
-      return [
-        st.nis,
-        `"${st.nama}"`,
-        rec?.sumatif1 ?? '',
-        rec?.sumatif2 ?? '',
-        rec?.sumatif3 ?? '',
-        rec?.sts ?? '',
-        rec?.sas ?? '',
-        rec?.deskripsiManual ? `"${rec.deskripsiManual.replace(/"/g, '""')}"` : '',
-      ].join(',');
-    });
-    const csv = [header, ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Template_Nilai_${activeClass.name}_${activeSubject.code}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setDownloadingTemplate('subject');
+    try {
+      await downloadSubjectGradeTemplateXlsx({
+        className: activeClass.name,
+        subject: activeSubject,
+        students: classStudents,
+        grades,
+        profile,
+      });
+    } finally {
+      setDownloadingTemplate(null);
+    }
   };
 
-  const handleImportCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDownloadLegerTemplate = async () => {
+    if (!activeClass) return;
+    setDownloadingTemplate('leger');
+    try {
+      await downloadLegerTemplateXlsx({
+        className: activeClass.name,
+        waliKelas: activeClass.waliKelas,
+        subjects,
+        students: classStudents,
+        grades,
+        profile,
+      });
+    } finally {
+      setDownloadingTemplate(null);
+    }
+  };
+
+  const handleImportGradesFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !activeSubject || !activeClass) return;
-    const text = await file.text();
-    const res = parseSubjectGradesCsv(
-      text,
+    e.target.value = '';
+    if (!file || !activeClass) return;
+    const buffer = await file.arrayBuffer();
+    const res = parseGradeImportBuffer({
+      buffer,
       classStudents,
-      activeSubject.id,
-      profile.tahunPelajaran,
-      profile.semester,
-      profile.bobotNilai
-    );
-    if (res.matchedCount > 0) {
-      onBatchImportGrades(
-        res.updatedGrades,
-        `Impor CSV nilai ${activeSubject.name} kelas ${activeClass.name}`,
-        res.matchedCount
-      );
+      subjects,
+      activeSubject,
+      existingGrades: grades,
+      tahunPelajaran: profile.tahunPelajaran,
+      semester: profile.semester,
+      weights: profile.bobotNilai,
+      reportMode,
+      preferredKind: 'auto',
+    });
+
+    if (res.error) {
+      setImportNotice(res.error);
+      return;
+    }
+
+    if (res.updatedCells > 0) {
+      const summary =
+        res.detectedKind === 'leger'
+          ? `Impor Leger ${reportMode} kelas ${activeClass.name} (${res.matchedStudents} siswa, ${res.updatedCells} nilai mapel)`
+          : `Impor nilai ${activeSubject?.name || ''} kelas ${activeClass.name} (${res.matchedStudents} siswa)`;
+      onBatchImportGrades(res.updatedGrades, summary, res.updatedCells);
       setImportNotice(
-        `Berhasil mengimpor ${res.matchedCount} nilai siswa (${res.skippedLines} baris dilewati).`
+        res.detectedKind === 'leger'
+          ? `Berhasil mengimpor Template Leger ${reportMode}: ${res.updatedCells} nilai pada ${res.matchedStudents} siswa kelas ${activeClass.name}${res.skippedRows > 0 ? ` (${res.skippedRows} baris dilewati)` : ''}.`
+          : `Berhasil mengimpor ${res.matchedStudents} nilai ${activeSubject?.name || ''} kelas ${activeClass.name}${res.skippedRows > 0 ? ` (${res.skippedRows} baris dilewati)` : ''}.`
       );
     } else {
-      setImportNotice('Tidak ada NIS/NISN siswa pada kelas ini yang cocok di berkas CSV.');
+      setImportNotice(
+        `Tidak ada nilai siswa Kelas ${activeClass.name} yang cocok pada berkas yang diunggah.`
+      );
     }
-    e.target.value = '';
   };
 
   const handleTahfidzChange = (
@@ -330,9 +355,9 @@ export const GradesView: React.FC<GradesViewProps> = ({
         </div>
       </div>
 
-      {/* Selector Toolbar */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      {/* Selector & Excel Toolbar */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3.5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div>
               <label htmlFor="grade-class-select" className="block text-xs font-medium text-slate-600">
@@ -342,7 +367,7 @@ export const GradesView: React.FC<GradesViewProps> = ({
                 id="grade-class-select"
                 value={activeClass?.id || ''}
                 onChange={(e) => onSelectClassId(e.target.value)}
-                className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-emerald-700 focus:outline-none min-w-[160px]"
+                className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-emerald-700 focus:outline-none min-w-[165px]"
               >
                 {classes.map((cls) => {
                   const count = students.filter((s) => s.classId === cls.id).length;
@@ -367,7 +392,7 @@ export const GradesView: React.FC<GradesViewProps> = ({
                   id="grade-subject-select"
                   value={activeSubject.id}
                   onChange={(e) => setSelectedSubjectId(e.target.value)}
-                  className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-emerald-700 focus:outline-none min-w-[260px]"
+                  className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-emerald-700 focus:outline-none min-w-[270px]"
                 >
                   <optgroup label="Kelompok A — PAI & Bahasa Arab">
                     {subjects
@@ -402,45 +427,62 @@ export const GradesView: React.FC<GradesViewProps> = ({
           </div>
 
           {mode === 'academic' && activeSubject && (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2 text-xs text-slate-600 whitespace-nowrap">
-                <span>KKTP <strong className="font-mono text-slate-900">{activeSubject.kktp}</strong></span>
-                <span aria-hidden="true">·</span>
-                <span>Rata-rata <strong className="font-mono text-slate-900">{subjectStats.avg}</strong></span>
-                <span aria-hidden="true">·</span>
-                <span>Tuntas <strong className="font-mono text-emerald-800">{subjectStats.tuntas}/{subjectStats.total}</strong></span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleDownloadCsvTemplate}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  Unduh CSV
-                </button>
-                <button
-                  type="button"
-                  onClick={() => csvInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-50/60 px-3 py-2 text-xs font-medium text-emerald-900 hover:bg-emerald-100/70 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  Impor CSV
-                </button>
-              </div>
-              <input
-                ref={csvInputRef}
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                onChange={handleImportCsv}
-              />
+            <div className="flex items-center gap-2 text-xs text-slate-600 whitespace-nowrap pb-1.5">
+              <span>KKTP <strong className="font-mono text-slate-900">{activeSubject.kktp}</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>Rata-rata <strong className="font-mono text-slate-900">{subjectStats.avg}</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>Tuntas <strong className="font-mono text-emerald-800">{subjectStats.tuntas}/{subjectStats.total}</strong></span>
             </div>
           )}
         </div>
 
+        {mode === 'academic' && activeSubject && (
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-t border-slate-100 pt-3">
+            <p className="text-xs text-slate-500">
+              Format Excel rapi per sel — mendukung impor nilai per mapel maupun leger seluruh mapel sekaligus.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={downloadingTemplate !== null}
+                onClick={() => void handleDownloadSubjectTemplate()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-700/40 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-100/70 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                {downloadingTemplate === 'subject' ? 'Menyiapkan...' : 'Template Nilai (.xlsx)'}
+              </button>
+              <button
+                type="button"
+                disabled={downloadingTemplate !== null}
+                onClick={() => void handleDownloadLegerTemplate()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {downloadingTemplate === 'leger' ? 'Menyiapkan...' : 'Template Leger (.xlsx)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => excelInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-900 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                Impor Excel / CSV
+              </button>
+            </div>
+            <input
+              ref={excelInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              aria-label="Impor berkas Excel atau CSV nilai siswa"
+              className="hidden"
+              onChange={(e) => void handleImportGradesFile(e)}
+            />
+          </div>
+        )}
+
         {importNotice && (
-          <div className="mt-3 flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900">
+          <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900">
             <span>{importNotice}</span>
             <button
               type="button"

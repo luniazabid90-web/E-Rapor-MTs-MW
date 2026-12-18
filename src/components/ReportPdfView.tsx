@@ -341,12 +341,30 @@ export const ReportPdfView: React.FC<ReportPdfViewProps> = ({
                 {profile.namaMadrasah.toUpperCase()}
               </h2>
               <p className="mt-0.5 text-[11px] text-slate-600">
-                NSM: {profile.nsm} · NPSN: {profile.npsn} · {profile.alamat}, {profile.kabupatenKota},{' '}
-                {profile.provinsi}
+                {[
+                  profile.nsm.trim() ? `NSM: ${profile.nsm.trim()}` : '',
+                  profile.npsn.trim() ? `NPSN: ${profile.npsn.trim()}` : '',
+                  [profile.alamat, profile.kabupatenKota, profile.provinsi]
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                    .join(', '),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
-              <p className="text-[11px] text-slate-500">
-                Telp. {profile.telepon} · Email: {profile.email}
-              </p>
+              {(() => {
+                const contactParts = [
+                  profile.telepon.trim() && profile.telepon.trim() !== '-'
+                    ? `Telp. ${profile.telepon.trim()}`
+                    : '',
+                  profile.email.trim() && profile.email.trim() !== '-'
+                    ? `Email: ${profile.email.trim()}`
+                    : '',
+                ].filter(Boolean);
+                return contactParts.length > 0 ? (
+                  <p className="text-[11px] text-slate-500">{contactParts.join(' · ')}</p>
+                ) : null;
+              })()}
             </div>
 
             {/* Right Logo: Lembaga Madrasah (keeps text balanced even if empty) */}
@@ -772,7 +790,12 @@ export const ReportPdfView: React.FC<ReportPdfViewProps> = ({
               </div>
               <div className="text-center">
                 <p>
-                  {profile.tempatRapor}, {formatIndonesianDate(profile.tanggalRapor)}
+                  {[
+                    profile.tempatRapor.trim() || profile.kabupatenKota.trim(),
+                    formatIndonesianDate(profile.tanggalRapor),
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
                 </p>
                 <p>Wali Kelas {activeClass.name},</p>
                 <div className="h-16" />
